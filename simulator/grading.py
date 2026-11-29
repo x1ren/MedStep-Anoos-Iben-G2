@@ -50,7 +50,7 @@ DECOLORIZER_POOR = 15
 MISSED_RINSE = 3
 WRONG_RESULT = 20
 
-VIOLET, PINK, COLORLESS = 'violet', 'pink', 'colorless'
+VIOLET, PINK, COLORLESS, UNSTAINED = 'violet', 'pink', 'colorless', 'unstained'
 
 
 class StepValidationError(ValueError):
@@ -193,6 +193,21 @@ def simulate_color(scenario, steps):
     if has_violet:
         return VIOLET
     return PINK if has_pink else COLORLESS
+
+
+def simulate_live_color(scenario, steps):
+    """Like simulate_color, but returns 'unstained' before any dye has taken effect."""
+    if not steps:
+        return UNSTAINED
+    color = simulate_color(scenario, steps)
+    if color != COLORLESS:
+        return color
+    ever_stained = any(
+        step['reagent'] in (CRYSTAL_VIOLET, SAFRANIN)
+        and is_effective(step['reagent'], step['seconds'], target_seconds(scenario, step['reagent']))
+        for step in steps
+    )
+    return COLORLESS if ever_stained else UNSTAINED
 
 
 # --------------------------------------------------------------------------

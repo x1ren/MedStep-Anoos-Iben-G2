@@ -5,9 +5,10 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
 from django.db.models import Avg, Count, Max, ProtectedError, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
@@ -26,7 +27,9 @@ from .grading import (
     StepValidationError,
     decolorizer_limits,
     grade_attempt,
+    simulate_live_color,
     target_seconds,
+    validate_steps,
 )
 from .models import GramStainScenario, SimulationAttempt
 from .slide import build_cells
@@ -133,24 +136,45 @@ def workbench(request, pk):
     scenario = get_object_or_404(GramStainScenario, pk=pk, is_active=True)
     reagents = workbench_reagents(scenario)
     under, over = decolorizer_limits(scenario.decolorizer_seconds)
+    hide_identity = scenario.difficulty == GramStainScenario.Difficulty.CHALLENGE
     config = {
         'scenarioId': scenario.pk,
-        'gramType': scenario.gram_type,
         'targets': {r['key']: r['target'] for r in reagents if r['target']},
         'decolorizerLimits': {'under': under, 'over': over},
         'reagents': {r['key']: {'label': r['label'], 'color': r['color']} for r in reagents},
     }
+    if hide_identity:
+        # Never expose gram_type in Challenge mode page source; preview colour server-side.
+        config['previewUrl'] = reverse('simulator:workbench_preview', args=[scenario.pk])
+    else:
+        config['gramType'] = scenario.gram_type
     return render(request, 'simulator/workbench.html', {
         'scenario': scenario,
         'cells': build_cells(scenario.cell_shape, seed=scenario.pk),
         'reagents': reagents,
-        'hide_identity': scenario.difficulty == GramStainScenario.Difficulty.CHALLENGE,
+        'hide_identity': hide_identity,
         'workbench_config': config,
     })
 
 
 # Largest `steps` payload accepted (50 steps of JSON fit in well under this).
 MAX_STEPS_PAYLOAD = 10_000
+
+
+@learner_required
+@require_POST
+def workbench_preview(request, pk):
+    """Return live stain colour from the server so Challenge mode never leaks gram_type."""
+    scenario = get_object_or_404(GramStainScenario, pk=pk, is_active=True)
+    if len(request.body) > MAX_STEPS_PAYLOAD:
+        return JsonResponse({'error': 'Payload too large.'}, status=400)
+    try:
+        payload = json.loads(request.body or b'{}')
+        raw_steps = payload.get('steps', []) if isinstance(payload, dict) else None
+        steps = validate_steps(raw_steps)
+    except (ValueError, StepValidationError) as error:
+        return JsonResponse({'error': str(error)}, status=400)
+    return JsonResponse({'stain': simulate_live_color(scenario, steps)})
 
 
 def recent_attempt(user, scenario):

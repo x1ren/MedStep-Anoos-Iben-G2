@@ -13,6 +13,7 @@ urlpatterns = [
 
     # Learner: interactive Gram staining workbench
     path('workbench/<int:pk>/', views.workbench, name='workbench'),
+    path('workbench/<int:pk>/preview/', views.workbench_preview, name='workbench_preview'),
     path('workbench/<int:pk>/submit/', views.submit_attempt, name='submit_attempt'),
 
     # Learner: own simulation attempts (practice log)
