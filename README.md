@@ -17,8 +17,9 @@ microscopic outcome of their own technique to build procedural muscle memory.
 |---|---|
 | **Phase 1 (PD1)** | Accounts: registration, login/logout, roles, role-based dashboards, profiles |
 | **Phase 2 (PD2)** | Gram Staining Simulator: scenario catalog CRUD, interactive workbench, server-side grading, learner practice records |
+| **Phase 3 (PD3)** | Hardening: PD2 issue fixes (Challenge preview, Supabase test runner, production media serving), custom 404/500 pages, DB constraints, atomic transactions, hardening test suite |
 
-The PD2 completion report is in [docs/PD2_Completion_Report.md](docs/MedStep-Anoos-Iben-G2-PD2.pdf).
+The PD2 completion report is in [docs/MedStep-Anoos-Iben-G2-PD2.pdf](docs/MedStep-Anoos-Iben-G2-PD2.pdf) and the PD3 hardening report is in [docs/MedStep-Anoos-Iben-G2-PD3.pdf](docs/MedStep-Anoos-Iben-G2-PD3.pdf).
 
 ![Gram Staining Workbench](docs/screenshots/02-workbench-mid-run.png)
 
@@ -189,19 +190,29 @@ score ≥ 70. Full details: [docs/PD2_Completion_Report.md](docs/PD2_Completion_
 ## Running tests
 
 ```bash
+python manage.py test
+```
+
+For faster repeat runs against remote Supabase PostgreSQL (reusing the test
+database instead of recreating it each time), you can pass `--keepdb`:
+
+```bash
 python manage.py test --keepdb
 ```
 
-**261 tests**: accounts (82), dashboards (38), landing page (3) and the
-simulator (138) — models and seed data, scenario CRUD and access control, the
-grading engine, workbench page, submission, outcome report, lab notes, practice
-log and delete. One test runs `static/js/stain-chemistry.js` in Node.js against
-the Python grader on 744 cases to prove the browser and server agree (skipped
+**282 tests**: accounts (87), dashboards (38), landing page (3) and the
+simulator (154, including the PD3 hardening & regression suite in
+`simulator/tests/test_hardening.py`) — models and DB constraints, seed data,
+scenario CRUD and access control, the grading engine, workbench page and
+Challenge server-side preview, submission, outcome report, lab notes, practice
+log, delete confirmation, custom 404/500 error pages, and production media
+serving. One test runs `static/js/stain-chemistry.js` in Node.js against the
+Python grader on 744 cases to prove the browser and server agree (skipped
 automatically if Node.js is not installed).
 
-Use `--keepdb` with Supabase: the Session pooler can keep a connection to the
-temporary `test_postgres` database open, which makes Django's final
-"destroy test database" step fail even though every test passed.
+`medstep.test_runner.SupabaseTestRunner` handles PostgreSQL/Supabase pooler
+session cleanup automatically so plain `python manage.py test` creates and
+destroys the test database cleanly without `--keepdb`.
 
 ---
 
@@ -222,6 +233,7 @@ temporary `test_postgres` database open, which makes Django's final
 | `/simulator/scenarios/<id>/edit/` | Lab Admins | Update scenario |
 | `/simulator/scenarios/<id>/delete/` | Lab Admins | Delete scenario (confirmation) |
 | `/simulator/workbench/<id>/` | learners | Interactive Gram staining workbench |
+| `/simulator/workbench/<id>/preview/` | learners (POST) | Server-side live stain preview (Challenge mode) |
 | `/simulator/workbench/<id>/submit/` | learners (POST) | Grade + save an attempt (Create) |
 | `/simulator/attempts/` | learners | Own practice log (Read) |
 | `/simulator/attempts/<id>/` | owner only | Microscopic outcome report (Read) |
@@ -278,5 +290,10 @@ MedStep/
   submission is validated (known reagents, 0–900 s, ≤ 50 steps, ≤ 10 KB).
 - All forms are CSRF-protected; logout and every data change use POST.
 - Passwords are hashed; uploaded photos are validated, size-limited and renamed.
+- Custom `403.html`, `404.html`, and self-contained `500.html` error pages ensure
+  Django debug tracebacks are never shown when `DEBUG=False`.
+- Uploaded profile photos are served through an authenticated, path-traversal-safe
+  view (`medstep/views.py`) with `X-Content-Type-Options: nosniff` even when
+  `DEBUG=False`.
 - With `DEBUG=False`: HTTPS redirect, secure cookies, HSTS and other hardening
   headers are enabled automatically.

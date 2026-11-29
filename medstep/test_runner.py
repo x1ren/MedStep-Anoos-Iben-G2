@@ -17,10 +17,27 @@ from django.test.runner import DiscoverRunner
 class SupabaseTestRunner(DiscoverRunner):
     """DiscoverRunner with safe PostgreSQL/Supabase test DB teardown."""
 
+    def _force_drop_test_db(self, connection, test_db_name):
+        """Atomically terminate lingering sessions and drop `test_db_name`."""
+        connection.close()
+        with connection._nodb_cursor() as cursor:
+            quoted = connection.ops.quote_name(test_db_name)
+            cursor.execute(f'DROP DATABASE IF EXISTS {quoted} WITH (FORCE)')
+
     def setup_databases(self, **kwargs):
-        # Avoid holding pooled Django connections across test DB teardown.
+        # Keep the test DB connection open across the full suite so Django's
+        # request_finished handler never closes a TestCase's active transaction
+        # mid-run when tests exceed DB_CONN_MAX_AGE on remote Supabase.
         for conn in connections.all():
-            conn.settings_dict['CONN_MAX_AGE'] = 0
+            conn.settings_dict['CONN_MAX_AGE'] = None
+            if not self.keepdb and conn.vendor == 'postgresql':
+                # Atomically drop any leftover test DB (and its lingering pooler
+                # sessions) before Django creates a fresh one.
+                test_db_name = conn.creation._get_test_db_name()
+                try:
+                    self._force_drop_test_db(conn, test_db_name)
+                except OperationalError:
+                    pass
         return super().setup_databases(**kwargs)
 
     def _terminate_test_db_sessions(self, connection, test_db_name):
