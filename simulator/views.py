@@ -1,6 +1,7 @@
 import json
 from datetime import timedelta
 
+from django.db import transaction
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.messages.views import SuccessMessageMixin
@@ -172,47 +173,51 @@ def recent_attempt(user, scenario):
 def submit_attempt(request, pk):
     """Grade the submitted run on the server and save it as a SimulationAttempt."""
     scenario = get_object_or_404(GramStainScenario, pk=pk, is_active=True)
-
-    recent = recent_attempt(request.user, scenario)
-    if recent:
-        # Most likely a double-click or a resubmitted form: show the run already saved.
-        messages.info(
-            request,
-            'This run was already saved a moment ago. Wait a few seconds before '
-            'submitting another attempt for this scenario.',
-        )
-        return redirect(recent)
-
     raw_steps = request.POST.get('steps', '')
 
-    try:
-        if len(raw_steps) > MAX_STEPS_PAYLOAD:
-            raise StepValidationError('the run is too long')
-        steps = json.loads(raw_steps)
-        if steps == []:
-            raise StepValidationError('apply at least one reagent before submitting')
-        # Score, diagnosis and colours are always computed here, never trusted from the browser.
-        result = grade_attempt(scenario, steps)
-    except StepValidationError as error:
-        reason = str(error).rstrip('.')
-        reason = reason[:1].lower() + reason[1:]
-        messages.error(request, f'Your run could not be graded: {reason}. Please try again.')
-        return redirect('simulator:workbench', pk=scenario.pk)
-    except ValueError:  # malformed JSON
-        messages.error(request, 'Your run could not be read. Please try again.')
-        return redirect('simulator:workbench', pk=scenario.pk)
+    with transaction.atomic():
+        # Lock the learner row to serialize concurrent double-click submissions
+        # so the cooldown check and insert happen atomically.
+        User.objects.select_for_update().filter(pk=request.user.pk).exists()
+        recent = recent_attempt(request.user, scenario)
+        if recent:
+            # Most likely a double-click or a resubmitted form: show the run already saved.
+            messages.info(
+                request,
+                'This run was already saved a moment ago. Wait a few seconds before '
+                'submitting another attempt for this scenario.',
+            )
+            return redirect(recent)
 
-    attempt = SimulationAttempt.objects.create(
-        user=request.user,
-        scenario=scenario,
-        recorded_steps_json=result.steps,
-        score=result.score,
-        outcome_diagnosis=result.outcome_diagnosis,
-        is_passed=result.is_passed,
-        observed_color=result.observed_color,
-        expected_color=result.expected_color,
-        grading_feedback=result.feedback,
-    )
+        try:
+            if len(raw_steps) > MAX_STEPS_PAYLOAD:
+                raise StepValidationError('the run is too long')
+            steps = json.loads(raw_steps)
+            if steps == []:
+                raise StepValidationError('apply at least one reagent before submitting')
+            # Score, diagnosis and colours are always computed here, never trusted from the browser.
+            result = grade_attempt(scenario, steps)
+        except StepValidationError as error:
+            reason = str(error).rstrip('.')
+            reason = reason[:1].lower() + reason[1:]
+            messages.error(request, f'Your run could not be graded: {reason}. Please try again.')
+            return redirect('simulator:workbench', pk=scenario.pk)
+        except ValueError:  # malformed JSON
+            messages.error(request, 'Your run could not be read. Please try again.')
+            return redirect('simulator:workbench', pk=scenario.pk)
+
+        attempt = SimulationAttempt.objects.create(
+            user=request.user,
+            scenario=scenario,
+            recorded_steps_json=result.steps,
+            score=result.score,
+            outcome_diagnosis=result.outcome_diagnosis,
+            is_passed=result.is_passed,
+            observed_color=result.observed_color,
+            expected_color=result.expected_color,
+            grading_feedback=result.feedback,
+        )
+
     summary = f'{result.outcome_diagnosis} · {result.score}/100'
     if result.is_passed:
         messages.success(request, f'Attempt saved and passed — {summary}.')
