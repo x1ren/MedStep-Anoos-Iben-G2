@@ -19,6 +19,7 @@ An attempt passes when the final colour is correct, all four reagents were
 applied effectively in the right order, and the score is at least PASS_MARK.
 """
 
+import math
 from dataclasses import dataclass, field
 
 CRYSTAL_VIOLET = 'crystal_violet'
@@ -91,7 +92,7 @@ def validate_steps(raw_steps):
         if reagent not in REAGENT_LABELS:
             raise StepValidationError(f'Step {index} has an unknown reagent.')
         seconds = step.get('seconds')
-        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not math.isfinite(seconds):
             raise StepValidationError(f'Step {index} has invalid seconds.')
         if not 0 < seconds <= MAX_SECONDS:
             raise StepValidationError(f'Step {index} seconds must be between 0 and {MAX_SECONDS}.')

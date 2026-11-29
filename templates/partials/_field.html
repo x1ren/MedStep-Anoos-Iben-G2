@@ -9,7 +9,7 @@
     {{ field }}
     <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
     {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-    {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
   </div>
 {% else %}
   <div class="mb-3">
@@ -18,6 +18,6 @@
     </label>
     {{ field }}
     {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-    {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
   </div>
 {% endif %}
