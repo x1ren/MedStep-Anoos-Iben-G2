@@ -140,6 +140,9 @@ DATABASES['default'].setdefault('OPTIONS', {})
 DATABASES['default']['OPTIONS'].setdefault('sslmode', DB_SSLMODE)
 DATABASES['default']['OPTIONS'].setdefault('connect_timeout', 10)
 
+# Cleanly terminate lingering Supabase pooler sessions when destroying the test DB.
+TEST_RUNNER = 'medstep.test_runner.SupabaseTestRunner'
+
 
 # ---------------------------------------------------------------
 # Authentication — custom user model with student/instructor roles
