@@ -19,7 +19,7 @@ microscopic outcome of their own technique to build procedural muscle memory.
 | **Phase 2 (PD2)** | Gram Staining Simulator: scenario catalog CRUD, interactive workbench, server-side grading, learner practice records |
 | **Phase 3 (PD3)** | Hardening: PD2 issue fixes (Challenge preview, Supabase test runner, production media serving), custom 404/500 pages, DB constraints, atomic transactions, hardening test suite |
 
-The PD2 completion report is in [docs/PD2_Completion_Report.md](docs/MedStep-Anoos-Iben-G2-PD2.pdf).
+The PD2 completion report is in [docs/MedStep-Anoos-Iben-G2-PD2.pdf](docs/MedStep-Anoos-Iben-G2-PD2.pdf) and the PD3 hardening report is in [docs/MedStep-Anoos-Iben-G2-PD3.pdf](docs/MedStep-Anoos-Iben-G2-PD3.pdf).
 
 ![Gram Staining Workbench](docs/screenshots/02-workbench-mid-run.png)
 
