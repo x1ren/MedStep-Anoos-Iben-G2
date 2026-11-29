@@ -37,6 +37,12 @@
   var active = null;   // {reagent, startedAt, bonus} while a reagent is on the slide
   var submitting = false;
   var washTimeout = null;
+  var useServerPreview = !config.gramType && !!config.previewUrl;
+  var csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
+  var previewSeq = 0;
+  var lastPreviewAt = 0;
+  var lastPreviewKey = '';
+  var PREVIEW_THROTTLE_MS = 400;
 
   // ------------------------------------------------------------------
   // Helpers
@@ -102,13 +108,13 @@
       active = { reagent: reagent, startedAt: performance.now(), bonus: 0 };
       showWash(reagent);
     }
-    render();
+    render(true);
   }
 
   function fastForward() {
     if (!active) { return; }
     active.bonus += FAST_FORWARD_SECONDS;
-    render();
+    render(true);
   }
 
   function reset() {
@@ -116,7 +122,7 @@
     steps = [];
     active = null;
     clearWash();
-    render();
+    render(true);
   }
 
   // ------------------------------------------------------------------
@@ -156,9 +162,48 @@
     logEl.scrollTop = logEl.scrollHeight;
   }
 
-  function render() {
-    var stain = chemistry.simulateStain(stepsIncludingActive(), config);
+  function applyStain(stain) {
     if (cells.getAttribute('data-stain') !== stain) { cells.setAttribute('data-stain', stain); }
+  }
+
+  function updateServerStain(force) {
+    var payloadSteps = stepsIncludingActive()
+      .map(function (s) { return { reagent: s.reagent, seconds: round1(s.seconds) }; })
+      .filter(function (s) { return s.seconds > 0; });
+    if (!payloadSteps.length) {
+      lastPreviewKey = '';
+      applyStain('unstained');
+      return;
+    }
+    var key = JSON.stringify(payloadSteps);
+    var now = performance.now();
+    if (!force && (key === lastPreviewKey || now - lastPreviewAt < PREVIEW_THROTTLE_MS)) { return; }
+    if (key === lastPreviewKey) { return; }
+    lastPreviewKey = key;
+    lastPreviewAt = now;
+    var seq = ++previewSeq;
+    window.fetch(config.previewUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrfInput ? csrfInput.value : '',
+      },
+      body: JSON.stringify({ steps: payloadSteps }),
+    })
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (data) {
+        if (seq === previewSeq && data && data.stain) { applyStain(data.stain); }
+      })
+      .catch(function () { /* ignore transient network hiccups during live preview */ });
+  }
+
+  function render(forcePreview) {
+    if (useServerPreview) {
+      updateServerStain(!!forcePreview);
+    } else {
+      applyStain(chemistry.simulateStain(stepsIncludingActive(), config));
+    }
 
     timerEl.textContent = activeSeconds().toFixed(1) + ' s';
     currentEl.textContent = active ? label(active.reagent) : 'nothing';
