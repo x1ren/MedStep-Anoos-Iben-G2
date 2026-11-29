@@ -86,10 +86,9 @@ def profile_edit(request):
         if form.is_valid():
             with transaction.atomic():
                 user = form.save()
-                # Delete the previous file only after the DB commit succeeds.
-                if old_photo_name and old_photo_name != user.profile_photo.name:
-                    storage = user.profile_photo.storage
-                    transaction.on_commit(lambda name=old_photo_name, st=storage: st.delete(name))
+            # Delete the previous file only after the atomic DB save succeeds.
+            if old_photo_name and old_photo_name != user.profile_photo.name:
+                user.profile_photo.storage.delete(old_photo_name)
             messages.success(request, 'Your profile has been updated.')
             return redirect('accounts:profile')
         messages.error(request, 'Your profile was not saved. Please fix the highlighted errors.')
