@@ -2,7 +2,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_http_methods
 
@@ -77,16 +78,18 @@ def profile(request):
 def profile_edit(request):
     # Edit a fresh copy so a failed submission doesn't leave half-applied
     # changes on request.user (which the navbar renders).
-    user = User.objects.get(pk=request.user.pk)
+    user = get_object_or_404(User, pk=request.user.pk)
     old_photo_name = user.profile_photo.name
 
     if request.method == 'POST':
         form = ProfileForm(request.POST, request.FILES, instance=user)
         if form.is_valid():
-            user = form.save()
-            # Delete the previous file when the photo was replaced or removed.
-            if old_photo_name and old_photo_name != user.profile_photo.name:
-                user.profile_photo.storage.delete(old_photo_name)
+            with transaction.atomic():
+                user = form.save()
+                # Delete the previous file only after the DB commit succeeds.
+                if old_photo_name and old_photo_name != user.profile_photo.name:
+                    storage = user.profile_photo.storage
+                    transaction.on_commit(lambda name=old_photo_name, st=storage: st.delete(name))
             messages.success(request, 'Your profile has been updated.')
             return redirect('accounts:profile')
         messages.error(request, 'Your profile was not saved. Please fix the highlighted errors.')
