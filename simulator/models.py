@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.urls import reverse
 
 
@@ -75,6 +76,19 @@ class GramStainScenario(models.Model):
                 condition=Q(crystal_violet_seconds__gt=0) & Q(iodine_seconds__gt=0)
                 & Q(decolorizer_seconds__gt=0) & Q(safranin_seconds__gt=0),
                 name='gram_scenario_positive_timings',
+            ),
+            models.CheckConstraint(
+                condition=Q(crystal_violet_seconds__lte=300) & Q(iodine_seconds__lte=300)
+                & Q(decolorizer_seconds__lte=120) & Q(safranin_seconds__lte=300),
+                name='gram_scenario_max_timings',
+            ),
+            models.CheckConstraint(
+                condition=Q(difficulty__in=['beginner', 'intermediate', 'challenge']),
+                name='gram_scenario_valid_difficulty',
+            ),
+            models.UniqueConstraint(
+                Lower('title'),
+                name='gram_scenario_unique_lower_title',
             ),
         ]
 
