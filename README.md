@@ -256,14 +256,14 @@ MedStep/
 │   ├── slide.py              # Microscope field layout (cocci / bacilli)
 │   ├── forms.py              # Scenario form, lab notes form
 │   ├── views.py              # Scenario CRUD, workbench, attempts CRUD
-│   ├── migrations/           # 0002 seeds the 3 starter scenarios
-│   └── tests/                # 138 tests
+│   ├── migrations/           # 0002 seeds starter scenarios; 0005 adds DB constraints
+│   └── tests/                # 154 tests (incl. PD3 hardening suite)
 ├── static/
 │   ├── css/                  # medstep.css (theme), workbench.css
 │   └── js/                   # stain-chemistry.js, workbench.js
-├── templates/                # base layout, partials, accounts/, dashboard/, simulator/
-├── docs/                     # PD2 completion report + screenshots
-├── medstep/                  # Settings & root URLs
+├── templates/                # base layout, 403/404/500, partials, accounts/, dashboard/, simulator/
+├── docs/                     # PD2 & PD3 reports + evidence screenshots
+├── medstep/                  # Settings, root URLs, media view & SupabaseTestRunner
 ├── .env.example
 └── requirements.txt
 ```
@@ -272,11 +272,9 @@ MedStep/
 
 ## Git workflow
 
-- `main` — stable, demo-ready code only.
-- `develop` — integration branch; features are merged here first with `--no-ff`.
-- `feature/*` — one branch per feature, created from `develop` and kept after
-  merging. PD2 used `feature/gram-stain-catalog` and
-  `feature/gram-stain-workbench`.
+- `main` — stable, demo-ready code only (no direct commits).
+- `develop` — integration branch; work branches are merged here first via PR.
+- `feature/*`, `fix/*`, `hardening/*`, `test/*` — work branches created from `develop` and kept after merging.
 
 ---
 
