@@ -200,8 +200,8 @@ database instead of recreating it each time), you can pass `--keepdb`:
 python manage.py test --keepdb
 ```
 
-**282 tests**: accounts (82), dashboards (38), landing page (3) and the
-simulator (159, including the PD3 hardening & regression suite in
+**282 tests**: accounts (87), dashboards (38), landing page (3) and the
+simulator (154, including the PD3 hardening & regression suite in
 `simulator/tests/test_hardening.py`) — models and DB constraints, seed data,
 scenario CRUD and access control, the grading engine, workbench page and
 Challenge server-side preview, submission, outcome report, lab notes, practice
