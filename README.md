@@ -8,6 +8,12 @@ microscopic outcome of their own technique to build procedural muscle memory.
 
 | | |
 |---|---|
+| **Live app** | <https://medstep-anoos-iben-g2.onrender.com> |
+| **Repository** | <https://github.com/x1ren/MedStep-Anoos-Iben-G2> |
+| **Test accounts** | See [Test accounts](#test-accounts) |
+
+| | |
+|---|---|
 | **Framework** | Django 5.2 (backend + server-rendered templates) |
 | **Frontend** | Bootstrap 5.3, Bootstrap Icons, SVG + vanilla JavaScript (no build step) |
 | **Database** | Supabase PostgreSQL (via `psycopg` 3) |
@@ -18,6 +24,7 @@ microscopic outcome of their own technique to build procedural muscle memory.
 | **Phase 1 (PD1)** | Accounts: registration, login/logout, roles, role-based dashboards, profiles |
 | **Phase 2 (PD2)** | Gram Staining Simulator: scenario catalog CRUD, interactive workbench, server-side grading, learner practice records |
 | **Phase 3 (PD3)** | Hardening: PD2 issue fixes (Challenge preview, Supabase test runner, production media serving), custom 404/500 pages, DB constraints, atomic transactions, hardening test suite |
+| **Phase 4 (PD4)** | Deployment: production settings, WhiteNoise static files, Render build/start files, idempotent `seed_demo` demo data, live on Render + Supabase |
 
 The PD2 completion report is in [docs/MedStep-Anoos-Iben-G2-PD2.pdf](docs/MedStep-Anoos-Iben-G2-PD2.pdf) and the PD3 hardening report is in [docs/MedStep-Anoos-Iben-G2-PD3.pdf](docs/MedStep-Anoos-Iben-G2-PD3.pdf).
 
@@ -88,7 +95,7 @@ Requires **Python 3.11+**, **Git** and a **Supabase** project.
 
 ```bash
 # 1. Clone
-git clone <repository-url> MedStep
+git clone https://github.com/x1ren/MedStep-Anoos-Iben-G2.git MedStep
 cd MedStep
 
 # 2. Virtual environment
@@ -121,6 +128,17 @@ Apache), use `python manage.py runserver 8001` instead.
 
 ### Test accounts
 
+These accounts work on the [live app](https://medstep-anoos-iben-g2.onrender.com). Log in with either the
+username or the email. The password is a test-only value, not a real one.
+
+| Role | Username | Email | Password | Lands on |
+|---|---|---|---|---|
+| Student Learner | `demo_learner` | `demo.learner@medstep.test` | `Gram-Stain#Lab-2026` | `/dashboard/learner/` |
+| Lab Admin / Content Curator | `demo_admin` | `demo.admin@medstep.test` | `Gram-Stain#Lab-2026` | `/dashboard/admin/` |
+
+`demo_learner` already has a practice log with passed and failed attempts, so
+reports and dashboard statistics are visible immediately after login.
+
 `python manage.py seed_demo` prepares a database for a demo in one step:
 
 - one account per role (below), active and with the correct role;
@@ -134,25 +152,20 @@ It is idempotent: re-running never duplicates rows, never overwrites scenarios
 a Lab Admin has edited, and never touches other users. The password comes from
 `--password "<pw>"` or the `DEMO_PASSWORD` environment variable. If neither is
 set, existing demo accounts keep their password and new ones get a random
-password that is printed once. Passwords are never stored in this repository.
-`build.sh` runs it on every Render deploy.
+password that is printed once. `build.sh` runs it on every Render deploy with
+the `DEMO_PASSWORD` set on Render.
 
 `python manage.py seed_demo_accounts` still exists for resetting just the two
 accounts.
 
-| Role | Username | Email | Lands on |
-|---|---|---|---|
-| Student Learner | `demo_learner` | `demo.learner@medstep.test` | `/dashboard/learner/` |
-| Lab Admin / Content Curator | `demo_admin` | `demo.admin@medstep.test` | `/dashboard/admin/` |
-
 ### Trying it out
 
-1. **As a learner:** register, then on the Student Playground pick a specimen →
+1. **As a learner:** sign in as `demo_learner` (or register a new account), then on the Student Playground pick a specimen →
    **Launch workbench**. Apply crystal violet, rinse, iodine, rinse,
    decolorizer (stop near the target!), rinse, safranin, rinse → **Examine slide
    & submit**. Read your report, add lab notes, and find it again under
    **Practice log**.
-2. **As a Lab Admin:** sign in with the superuser → **Scenarios** →
+2. **As a Lab Admin:** sign in as `demo_admin` → **Scenarios** →
    **New scenario** to add a specimen (e.g. *Pseudomonas aeruginosa*,
    Gram-negative bacilli). It appears in every learner's playground immediately.
 
@@ -182,6 +195,99 @@ password contains `@ # / : % ?`, use the `DB_*` variables instead of the URI.
 
 The app refuses to start without `SECRET_KEY` or with a non-PostgreSQL
 database — SQLite is intentionally not supported.
+
+---
+
+## Deployment (Render + Supabase)
+
+The live app runs on a **Render** web service (gunicorn + WhiteNoise) backed by
+the **Supabase PostgreSQL** database. These are the steps we followed.
+
+### 1. Prepare the code (already in this repository)
+
+- `requirements.txt` pins `gunicorn` and `whitenoise` alongside Django,
+  `psycopg[binary]`, `dj-database-url` and `python-dotenv`.
+- `medstep/settings.py` reads every secret from environment variables,
+  defaults `DEBUG` to `False`, requires PostgreSQL via `DATABASE_URL` (SSL
+  required in production), adds Render's `RENDER_EXTERNAL_HOSTNAME` to
+  `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` automatically, and serves static
+  files with `WhiteNoiseMiddleware` + `CompressedManifestStaticFilesStorage`.
+- [`build.sh`](build.sh) (committed as executable):
+
+  ```bash
+  pip install -r requirements.txt
+  python manage.py collectstatic --noinput
+  python manage.py migrate
+  python manage.py seed_demo
+  ```
+
+- [`Procfile`](Procfile): `web: gunicorn medstep.wsgi:application`
+
+### 2. Supabase database
+
+1. In the Supabase project, open **Connect** → **Session pooler** (IPv4, port
+   `5432`) and copy the connection URI. Do not use the transaction pooler (port
+   `6543`), because the app keeps database connections open between requests.
+2. Replace `[YOUR-PASSWORD]` in the URI with the database password. This is the
+   `DATABASE_URL` for Render.
+
+### 3. Render web service
+
+1. On [render.com](https://render.com), sign in with GitHub → **New** →
+   **Web Service** → connect `x1ren/MedStep-Anoos-Iben-G2`.
+2. Configure the service:
+
+   | Setting | Value |
+   |---|---|
+   | Branch | `main` |
+   | Runtime | Python 3 |
+   | Root Directory | *(blank)* |
+   | Build Command | `./build.sh` |
+   | Start Command | `gunicorn medstep.wsgi:application` |
+   | Instance Type | Free |
+
+   Render pre-fills the Build Command with `pip install -r requirements.txt`.
+   Replace it with `./build.sh`; otherwise `collectstatic` never runs and every
+   page returns a 500 error because WhiteNoise has no static file manifest.
+
+3. Add the environment variables (**Environment** tab):
+
+   | Key | Value |
+   |---|---|
+   | `SECRET_KEY` | A new random key, different from any local one |
+   | `DATABASE_URL` | The Supabase session pooler URI from step 2 |
+   | `DEBUG` | `False` |
+   | `PYTHON_VERSION` | `3.12.10` |
+   | `DEMO_PASSWORD` | The test-only password for the demo accounts |
+
+   `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` are not needed for the
+   `.onrender.com` address; Render provides `RENDER_EXTERNAL_HOSTNAME` and the
+   settings use it. Add them only for a custom domain.
+
+4. Click **Create Web Service**. Each deploy runs `build.sh`, which:
+   1. installs the pinned dependencies,
+   2. runs `collectstatic` (compressed, hashed static files for WhiteNoise),
+   3. runs `migrate` against Supabase,
+   4. runs `seed_demo`, which creates or repairs the demo accounts, scenarios and
+      sample attempts and sets the demo password from `DEMO_PASSWORD`.
+
+   Render then starts the app with `gunicorn medstep.wsgi:application`.
+
+### 4. Verify the live site
+
+- The home page loads with its styles (WhiteNoise is serving static files).
+- `demo_learner` and `demo_admin` can log in and land on their dashboards.
+- A learner can run the workbench, submit an attempt and open the report.
+- An unknown URL shows the custom 404 page, not a Django debug page.
+
+### Free-tier limitations
+
+- Render spins the service down after 15 minutes without traffic; the first
+  request afterwards takes up to about a minute.
+- Render's filesystem is temporary, so uploaded profile photos are lost on each
+  redeploy or restart (profiles fall back to the default avatar).
+- Supabase pauses free projects after about a week of inactivity; restore the
+  project from the Supabase dashboard if the site cannot reach the database.
 
 ---
 
@@ -215,9 +321,10 @@ database instead of recreating it each time), you can pass `--keepdb`:
 python manage.py test --keepdb
 ```
 
-**282 tests**: accounts (87), dashboards (38), landing page (3) and the
-simulator (154, including the PD3 hardening & regression suite in
-`simulator/tests/test_hardening.py`) — models and DB constraints, seed data,
+**290 tests**: accounts (87), dashboards (38), landing page (3) and the
+simulator (162, including the PD3 hardening & regression suite in
+`simulator/tests/test_hardening.py`) — models and DB constraints, seed data
+and the `seed_demo` command,
 scenario CRUD and access control, the grading engine, workbench page and
 Challenge server-side preview, submission, outcome report, lab notes, practice
 log, delete confirmation, custom 404/500 error pages, and production media
@@ -271,14 +378,17 @@ MedStep/
 │   ├── slide.py              # Microscope field layout (cocci / bacilli)
 │   ├── forms.py              # Scenario form, lab notes form
 │   ├── views.py              # Scenario CRUD, workbench, attempts CRUD
+│   ├── management/commands/  # seed_demo: demo accounts, scenarios, sample attempts
 │   ├── migrations/           # 0002 seeds starter scenarios; 0005 adds DB constraints
-│   └── tests/                # 154 tests (incl. PD3 hardening suite)
+│   └── tests/                # 162 tests (incl. PD3 hardening suite)
 ├── static/
 │   ├── css/                  # medstep.css (theme), workbench.css
 │   └── js/                   # stain-chemistry.js, workbench.js
 ├── templates/                # base layout, 403/404/500, partials, accounts/, dashboard/, simulator/
 ├── docs/                     # PD2 & PD3 reports + evidence screenshots
 ├── medstep/                  # Settings, root URLs, media view & SupabaseTestRunner
+├── build.sh                  # Render build: install, collectstatic, migrate, seed_demo
+├── Procfile                  # web: gunicorn medstep.wsgi:application
 ├── .env.example
 └── requirements.txt
 ```
@@ -295,7 +405,10 @@ MedStep/
 
 ## Security notes
 
-- Secrets and DB credentials live only in `.env` (git-ignored).
+- Secrets and DB credentials live only in `.env` (git-ignored) locally and in
+  Render's environment variables in production.
+- The published demo password is test-only and belongs to the two demo
+  accounts; it is not used for any real account or service.
 - Every protected view checks login **and** role on the server for each request.
 - Learners' attempts are always looked up through the logged-in user, so other
   users' records return 404 (no ID guessing).
