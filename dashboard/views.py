@@ -155,6 +155,8 @@ class AdminDashboardView(RoleRequiredMixin, ListView):
                 average_score=Avg('attempts__score'),
                 pass_count=Count('attempts', filter=Q(attempts__is_passed=True)),
             )
+            # Aggregating queries ignore Meta.ordering, so order explicitly.
+            .order_by('title')
         )
         for scenario in active_scenarios:
             scenario.pass_rate = percent(scenario.pass_count, scenario.attempt_count)
