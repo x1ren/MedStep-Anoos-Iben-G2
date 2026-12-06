@@ -107,8 +107,8 @@ copy .env.example .env           # macOS/Linux: cp .env.example .env
 python manage.py check
 python manage.py migrate
 
-# 6. Create the demo test accounts (prints the password once)
-python manage.py seed_demo_accounts
+# 6. Demo accounts + sample scenarios and attempts (safe to re-run)
+python manage.py seed_demo --password "<choose-a-test-password>"
 #    or create your own Lab Admin (superusers get the admin role):
 # python manage.py createsuperuser
 
@@ -121,10 +121,24 @@ Apache), use `python manage.py runserver 8001` instead.
 
 ### Test accounts
 
-`python manage.py seed_demo_accounts` creates one account per role. Re-running
-it resets them (same usernames, new password). Pass `--password "<pw>"` to
-choose the password; otherwise a random one is printed. Passwords are never
-stored in this repository.
+`python manage.py seed_demo` prepares a database for a demo in one step:
+
+- one account per role (below), active and with the correct role;
+- the 3 starter Gram stain scenarios plus *Practice #3: Streptococcus
+  pyogenes* (intermediate), authored by `demo_admin`;
+- a practice log for `demo_learner`, graded by the real grading engine:
+  a pass on *S. aureus*, a failed *E. coli* run (no counterstain) and its
+  passing retry, and an over-decolorized fail on the *Unknown Clinical Smear*.
+
+It is idempotent: re-running never duplicates rows, never overwrites scenarios
+a Lab Admin has edited, and never touches other users. The password comes from
+`--password "<pw>"` or the `DEMO_PASSWORD` environment variable. If neither is
+set, existing demo accounts keep their password and new ones get a random
+password that is printed once. Passwords are never stored in this repository.
+`build.sh` runs it on every Render deploy.
+
+`python manage.py seed_demo_accounts` still exists for resetting just the two
+accounts.
 
 | Role | Username | Email | Lands on |
 |---|---|---|---|
@@ -159,6 +173,7 @@ All settings come from `.env` (never committed). See [.env.example](.env.example
 | `DB_SSLMODE` | Default `require` — Supabase only accepts SSL. |
 | `DB_CONN_MAX_AGE` | Seconds to reuse DB connections (default `60`). |
 | `ATTEMPT_COOLDOWN_SECONDS` | Seconds a learner must wait before saving another attempt on the same scenario (default `10`, `0` disables). Stops double-clicks creating duplicate records. |
+| `DEMO_PASSWORD` | Optional. Password `seed_demo` sets on the demo accounts (must pass Django's password validators). Set it on Render so every deploy keeps the demo logins working. |
 
 **Supabase:** Project → **Connect** → **Direct** → Method **Session pooler**
 (IPv4-compatible, port `5432`). Paste the URI as `DATABASE_URL`, or copy host /
