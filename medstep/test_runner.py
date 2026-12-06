@@ -10,12 +10,30 @@ This runner:
    terminates any remaining PostgreSQL sessions attached to the test database.
 """
 
+from django.conf import settings
 from django.db import OperationalError, connections
 from django.test.runner import DiscoverRunner
+from django.test.utils import override_settings
 
 
 class SupabaseTestRunner(DiscoverRunner):
     """DiscoverRunner with safe PostgreSQL/Supabase test DB teardown."""
+
+    def setup_test_environment(self, **kwargs):
+        super().setup_test_environment(**kwargs)
+        # WhiteNoise's manifest storage needs `collectstatic` output; tests run
+        # with DEBUG=False and no manifest, so use plain static storage instead.
+        self._static_storage_override = override_settings(STORAGES={
+            **settings.STORAGES,
+            'staticfiles': {
+                'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+            },
+        })
+        self._static_storage_override.enable()
+
+    def teardown_test_environment(self, **kwargs):
+        self._static_storage_override.disable()
+        super().teardown_test_environment(**kwargs)
 
     def _force_drop_test_db(self, connection, test_db_name):
         """Atomically terminate lingering sessions and drop `test_db_name`."""

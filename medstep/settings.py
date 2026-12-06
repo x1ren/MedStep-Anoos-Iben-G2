@@ -48,10 +48,22 @@ def env_list(name, default=''):
 # ---------------------------------------------------------------
 # Core security
 # ---------------------------------------------------------------
+# No fallback: the app refuses to start without a SECRET_KEY in the environment.
 SECRET_KEY = env_str('SECRET_KEY', required=True)
+# Off unless DEBUG is explicitly set to true/1/yes/on.
 DEBUG = env_bool('DEBUG', default=False)
 ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', '127.0.0.1,localhost')
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
+
+# Render sets RENDER_EXTERNAL_HOSTNAME (e.g. medstep.onrender.com) on every
+# web service, so the .onrender.com URL works without extra configuration.
+RENDER_EXTERNAL_HOSTNAME = env_str('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    if RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    render_origin = f'https://{RENDER_EXTERNAL_HOSTNAME}'
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 
 # ---------------------------------------------------------------
@@ -72,6 +84,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Serves collected static files in production (must follow SecurityMiddleware).
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -104,18 +118,19 @@ WSGI_APPLICATION = 'medstep.wsgi.application'
 # ---------------------------------------------------------------
 # Database — Supabase PostgreSQL (SQLite is intentionally NOT used)
 #
-# DATABASE_URL takes precedence; otherwise DB_NAME / DB_USER /
-# DB_PASSWORD / DB_HOST / DB_PORT are used.
+# DATABASE_URL takes precedence (required on Render); otherwise DB_NAME /
+# DB_USER / DB_PASSWORD / DB_HOST / DB_PORT are used for local development.
 # ---------------------------------------------------------------
 DB_SSLMODE = env_str('DB_SSLMODE', 'require')
 DB_CONN_MAX_AGE = int(env_str('DB_CONN_MAX_AGE', '60'))
 
 if env_str('DATABASE_URL'):
     DATABASES = {
-        'default': dj_database_url.parse(
-            env_str('DATABASE_URL'),
+        'default': dj_database_url.config(
+            env='DATABASE_URL',
             conn_max_age=DB_CONN_MAX_AGE,
             conn_health_checks=True,
+            ssl_require=not DEBUG,
         )
     }
 else:
@@ -196,6 +211,17 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'   # target of `collectstatic` for deploym
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    # Compressed (gzip/brotli) + hashed filenames so WhiteNoise can cache
+    # static files forever. Needs `collectstatic` before serving with DEBUG=False.
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
