@@ -26,7 +26,7 @@ microscopic outcome of their own technique to build procedural muscle memory.
 | **Phase 3 (PD3)** | Hardening: PD2 issue fixes (Challenge preview, Supabase test runner, production media serving), custom 404/500 pages, DB constraints, atomic transactions, hardening test suite |
 | **Phase 4 (PD4)** | Deployment: production settings, WhiteNoise static files, Render build/start files, idempotent `seed_demo` demo data, live on Render + Supabase |
 
-The PD2 completion report is in [docs/MedStep-Anoos-Iben-G2-PD2.pdf](docs/MedStep-Anoos-Iben-G2-PD2.pdf) and the PD3 hardening report is in [docs/MedStep-Anoos-Iben-G2-PD3.pdf](docs/MedStep-Anoos-Iben-G2-PD3.pdf).
+The PD2 completion report is in [docs/MedStep-Anoos-Iben-G2-PD2.pdf](docs/MedStep-Anoos-Iben-G2-PD2.pdf) and the PD3 hardening report is in [docs/MedStep-Anoos-Iben-G2-PD3.pdf](docs/MedStep-Anoos-Iben-G2-PD3.pdf). The PD4 Final SDD/SRS (matching the deployed system, with the deployment and repository links on the cover) is in [docs/MedStep-Anoos-Iben-G2-SDD.pdf](docs/MedStep-Anoos-Iben-G2-SDD.pdf), also saved as [docs/MedStep-Anoos-Iben-G2-SRS.pdf](docs/MedStep-Anoos-Iben-G2-SRS.pdf).
 
 ![Gram Staining Workbench](docs/screenshots/02-workbench-mid-run.png)
 
@@ -385,7 +385,7 @@ MedStep/
 │   ├── css/                  # medstep.css (theme), workbench.css
 │   └── js/                   # stain-chemistry.js, workbench.js
 ├── templates/                # base layout, 403/404/500, partials, accounts/, dashboard/, simulator/
-├── docs/                     # PD2 & PD3 reports + evidence screenshots
+├── docs/                     # PD2/PD3 reports, PD4 Final SDD/SRS + screenshots
 ├── medstep/                  # Settings, root URLs, media view & SupabaseTestRunner
 ├── build.sh                  # Render build: install, collectstatic, migrate, seed_demo
 ├── Procfile                  # web: gunicorn medstep.wsgi:application
