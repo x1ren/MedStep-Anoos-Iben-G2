@@ -397,9 +397,21 @@ MedStep/
 
 ## Git workflow
 
-- `main` — stable, demo-ready code only (no direct commits).
+- `main` — stable, demo-ready code only; Render deploys from this branch.
 - `develop` — integration branch; work branches are merged here first via PR.
-- `feature/*`, `fix/*`, `hardening/*`, `test/*` — work branches created from `develop` and kept after merging.
+- Work branches, created from `develop` and kept after merging:
+
+  | Prefix | Used for | Example |
+  |---|---|---|
+  | `feature/*` | New functionality | `feature/seed-demo-data` |
+  | `fix/*` | Bug fixes | `fix/admin-dashboard-scenario-order` |
+  | `hardening/*` | PD3 security, validation and integrity work | `hardening/security-and-integrity` |
+  | `test/*` | Test suites | `test/hardening-and-docs` |
+  | `deploy/*` | Deployment configuration | `deploy/production-settings` |
+  | `docs/*` | README, reports and the Final SDD | `docs/final-sdd-filename` |
+
+- Flow: work branch → Pull Request into `develop` → Pull Request from
+  `develop` into `main`.
 
 ---
 
